@@ -9,86 +9,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Generate Project Files and Logo PNG
+      - name: Generate Project Files
         run: |
-          set -e
           mkdir -p app/src/main/java/com/vivarium/tv
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/drawable
-
-          python3 - << 'PYEOF'
-          import subprocess, sys
-          try:
-              from PIL import Image, ImageDraw, ImageFont
-          except ImportError:
-              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "Pillow"])
-              from PIL import Image, ImageDraw, ImageFont
-
-          def load_font(size):
-              candidates = [
-                  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                  "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-              ]
-              for p in candidates:
-                  try:
-                      return ImageFont.truetype(p, size)
-                  except Exception:
-                      pass
-              return ImageFont.load_default()
-
-          def make_icon(size=512):
-              img = Image.new("RGBA", (size, size), (11, 15, 23, 255))
-              draw = ImageDraw.Draw(img)
-
-              pad = int(size * 0.14)
-              box = [pad, int(size * 0.08), size - pad, int(size * 0.72)]
-              radius = int(size * 0.11)
-              draw.rounded_rectangle(box, radius=radius, outline=(0, 229, 255, 255), width=max(4, int(size * 0.018)))
-
-              cx = size // 2
-              cy = int(size * 0.40)
-              tri_r = int(size * 0.13)
-              pts = [
-                  (cx - int(tri_r * 0.65), cy - tri_r),
-                  (cx - int(tri_r * 0.65), cy + tri_r),
-                  (cx + int(tri_r * 0.95), cy),
-              ]
-              draw.polygon(pts, fill=(255, 255, 255, 255))
-
-              font = load_font(int(size * 0.115))
-              text = "Vivarium TV"
-              bbox = draw.textbbox((0, 0), text, font=font)
-              tw = bbox[2] - bbox[0]
-              tx = (size - tw) // 2
-              ty = int(size * 0.77)
-              draw.text((tx, ty), text, fill=(255, 255, 255, 255), font=font)
-              return img
-
-          def make_banner(w=640, h=360):
-              img = Image.new("RGBA", (w, h), (11, 15, 23, 255))
-              draw = ImageDraw.Draw(img)
-              draw.rounded_rectangle([14, 14, w - 14, h - 14], radius=24, outline=(0, 229, 255, 255), width=4)
-
-              cx = w // 2
-              cy = int(h * 0.40)
-              r = 44
-              draw.polygon([
-                  (cx - int(r * 0.65), cy - r),
-                  (cx - int(r * 0.65), cy + r),
-                  (cx + int(r * 0.95), cy),
-              ], fill=(0, 229, 255, 255))
-
-              font = load_font(44)
-              text = "Vivarium TV"
-              bbox = draw.textbbox((0, 0), text, font=font)
-              tw = bbox[2] - bbox[0]
-              draw.text(((w - tw) // 2, int(h * 0.64)), text, fill=(255, 255, 255, 255), font=font)
-              return img
-
-          make_icon(512).save("app/src/main/res/drawable/ic_launcher.png")
-          make_banner(640, 360).save("app/src/main/res/drawable/tv_banner.png")
-          PYEOF
 
           cat << 'EOF' > settings.gradle
           rootProject.name = 'VivariumTV'
@@ -143,8 +69,6 @@ jobs:
               <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
               <application
                   android:allowBackup="true"
-                  android:icon="@drawable/ic_launcher"
-                  android:roundIcon="@drawable/ic_launcher"
                   android:banner="@drawable/tv_banner"
                   android:label="Vivarium TV"
                   android:supportsRtl="true"
@@ -181,6 +105,14 @@ jobs:
               <solid android:color="#CC00E5FF" />
               <stroke android:width="2dp" android:color="#FFFFFF" />
               <size android:width="24dp" android:height="24dp" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/tv_banner.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+              <solid android:color="#121212" />
+              <stroke android:width="4dp" android:color="#00E5FF" />
           </shape>
           EOF
 
