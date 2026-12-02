@@ -18,77 +18,81 @@ jobs:
           mkdir -p app/src/main/res/drawable
 
           python3 - << 'PYEOF'
-          import subprocess, sys
-          try:
-              from PIL import Image, ImageDraw, ImageFont
-          except ImportError:
-              subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "Pillow"])
-              from PIL import Image, ImageDraw, ImageFont
+          import struct, zlib
 
-          def load_font(size):
-              candidates = [
-                  "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-                  "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
-              ]
-              for p in candidates:
-                  try:
-                      return ImageFont.truetype(p, size)
-                  except Exception:
-                      pass
-              return ImageFont.load_default()
+          def write_png(path, width, height, pixel_fn):
+              def chunk(tag, data):
+                  return (
+                      struct.pack("!I", len(data))
+                      + tag
+                      + data
+                      + struct.pack("!I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+                  )
 
-          def make_icon(size=512):
-              img = Image.new("RGBA", (size, size), (11, 15, 23, 255))
-              draw = ImageDraw.Draw(img)
+              raw = bytearray()
+              for y in range(height):
+                  raw.append(0)  # filter type 0 (None)
+                  for x in range(width):
+                      r, g, b, a = pixel_fn(x, y, width, height)
+                      raw.extend((r, g, b, a))
 
-              pad = int(size * 0.14)
-              box = [pad, int(size * 0.08), size - pad, int(size * 0.72)]
-              radius = int(size * 0.11)
-              draw.rounded_rectangle(box, radius=radius, outline=(0, 229, 255, 255), width=max(4, int(size * 0.018)))
+              ihdr = struct.pack("!IIBBBBB", width, height, 8, 6, 0, 0, 0)  # RGBA 8-bit
+              idat = zlib.compress(bytes(raw), level=6)
+              png = (
+                  b"\x89PNG\r\n\x1a\n"
+                  + chunk(b"IHDR", ihdr)
+                  + chunk(b"IDAT", idat)
+                  + chunk(b"IEND", b"")
+              )
+              with open(path, "wb") as f:
+                  f.write(png)
 
-              cx = size // 2
-              cy = int(size * 0.40)
-              tri_r = int(size * 0.13)
-              pts = [
-                  (cx - int(tri_r * 0.65), cy - tri_r),
-                  (cx - int(tri_r * 0.65), cy + tri_r),
-                  (cx + int(tri_r * 0.95), cy),
-              ]
-              draw.polygon(pts, fill=(255, 255, 255, 255))
+          def icon_pixel(x, y, w, h):
+              # Latar gelap #0B0F17
+              bg = (11, 15, 23, 255)
+              # Lingkaran luar cyan #00E5FF
+              cx, cy = w * 0.5, h * 0.5
+              dx, dy = x - cx, y - cy
+              dist = (dx * dx + dy * dy) ** 0.5
+              r_outer = min(w, h) * 0.36
+              r_inner = min(w, h) * 0.29
+              if r_inner <= dist <= r_outer:
+                  return (0, 229, 255, 255)
+              # Segitiga play di tengah (menghadap kanan)
+              px0, py0 = w * 0.43, h * 0.36
+              px1, py1 = w * 0.43, h * 0.64
+              px2, py2 = w * 0.64, h * 0.50
+              # Cek titik di dalam segitiga via orientasi cross product
+              c1 = (px1 - px0) * (y - py0) - (py1 - py0) * (x - px0)
+              c2 = (px2 - px1) * (y - py1) - (py2 - py1) * (x - px1)
+              c3 = (px0 - px2) * (y - py2) - (py0 - py2) * (x - px2)
+              if (c1 >= 0 and c2 >= 0 and c3 >= 0) or (c1 <= 0 and c2 <= 0 and c3 <= 0):
+                  return (255, 255, 255, 255)
+              return bg
 
-              font = load_font(int(size * 0.115))
-              text = "Vivarium TV"
-              bbox = draw.textbbox((0, 0), text, font=font)
-              tw = bbox[2] - bbox[0]
-              tx = (size - tw) // 2
-              ty = int(size * 0.77)
-              draw.text((tx, ty), text, fill=(255, 255, 255, 255), font=font)
-              return img
+          def banner_pixel(x, y, w, h):
+              # Bingkai cyan tipis di tepi
+              border = 6
+              if x < border or x >= w - border or y < border or y >= h - border:
+                  return (0, 229, 255, 255)
+              # Segitiga play cyan di kiri-tengah
+              px0, py0 = w * 0.24, h * 0.28
+              px1, py1 = w * 0.24, h * 0.72
+              px2, py2 = w * 0.38, h * 0.50
+              c1 = (px1 - px0) * (y - py0) - (py1 - py0) * (x - px0)
+              c2 = (px2 - px1) * (y - py1) - (py2 - py1) * (x - px1)
+              c3 = (px0 - px2) * (y - py2) - (py0 - py2) * (x - px2)
+              if (c1 >= 0 and c2 >= 0 and c3 >= 0) or (c1 <= 0 and c2 <= 0 and c3 <= 0):
+                  return (0, 229, 255, 255)
+              # Bar aksen putih/cyan di sisi kanan sebagai identitas visual TV
+              if (w * 0.45) <= x <= (w * 0.80) and (h * 0.44) <= y <= (h * 0.56):
+                  return (255, 255, 255, 255)
+              return (11, 15, 23, 255)
 
-          def make_banner(w=640, h=360):
-              img = Image.new("RGBA", (w, h), (11, 15, 23, 255))
-              draw = ImageDraw.Draw(img)
-              draw.rounded_rectangle([14, 14, w - 14, h - 14], radius=24, outline=(0, 229, 255, 255), width=4)
-
-              cx = w // 2
-              cy = int(h * 0.40)
-              r = 44
-              draw.polygon([
-                  (cx - int(r * 0.65), cy - r),
-                  (cx - int(r * 0.65), cy + r),
-                  (cx + int(r * 0.95), cy),
-              ], fill=(0, 229, 255, 255))
-
-              font = load_font(44)
-              text = "Vivarium TV"
-              bbox = draw.textbbox((0, 0), text, font=font)
-              tw = bbox[2] - bbox[0]
-              draw.text(((w - tw) // 2, int(h * 0.64)), text, fill=(255, 255, 255, 255), font=font)
-              return img
-
-          make_icon(512).save("app/src/main/res/drawable/ic_launcher.png")
-          make_banner(640, 360).save("app/src/main/res/drawable/tv_banner.png")
+          write_png("app/src/main/res/drawable/ic_launcher.png", 192, 192, icon_pixel)
+          write_png("app/src/main/res/drawable/tv_banner.png", 320, 180, banner_pixel)
           PYEOF
+
 
           cat << 'EOF' > settings.gradle
           rootProject.name = 'VivariumTV'
