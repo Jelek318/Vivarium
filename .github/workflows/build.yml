@@ -31,10 +31,6 @@ jobs:
           }
           EOF
 
-          cat << 'EOF' > gradle.properties
-          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          EOF
-
           cat << 'EOF' > app/build.gradle
           plugins {
               id 'com.android.application'
@@ -331,17 +327,30 @@ jobs:
           }
           EOF
 
-      - name: Prepare SDK and Build APK
+      - name: Prepare SDK, Java 17, and Build APK
         run: |
           set -e
+          sudo apt-get update -y
+          sudo apt-get install -y openjdk-17-jdk unzip wget
+
+          J17_HOME=$(dirname $(dirname $(readlink -f $(which javac))))
+          if [ -d "/usr/lib/jvm/java-17-openjdk-amd64" ]; then
+            J17_HOME="/usr/lib/jvm/java-17-openjdk-amd64"
+          fi
+          export JAVA_HOME="$J17_HOME"
+          export PATH="$JAVA_HOME/bin:$PATH"
+
+          cat << EOF > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          org.gradle.java.home=$JAVA_HOME
+          EOF
+
           SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
           export ANDROID_HOME="$SDK_DIR"
           export ANDROID_SDK_ROOT="$SDK_DIR"
           echo "sdk.dir=$SDK_DIR" > local.properties
 
           if [ ! -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
-            sudo apt-get update -y
-            sudo apt-get install -y unzip wget
             sudo mkdir -p "$SDK_DIR/cmdline-tools"
             wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdtools.zip
             unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools_extracted
