@@ -31,6 +31,11 @@ jobs:
           }
           EOF
 
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=false
+          EOF
+
           cat << 'EOF' > app/build.gradle
           plugins {
               id 'com.android.application'
@@ -170,7 +175,7 @@ jobs:
           import android.widget.FrameLayout;
           import android.widget.ImageView;
           import android.widget.ProgressBar;
-          import android:widget.Toast;
+          import android.widget.Toast;
 
           public class MainActivity extends Activity {
               private WebView webView;
@@ -336,9 +341,12 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Build Debug APK
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Create Wrapper and Build Debug APK
         run: |
-          gradle wrapper
+          gradle wrapper --gradle-version 8.5 --distribution-type bin
           ./gradlew assembleDebug
 
       - name: Upload APK
