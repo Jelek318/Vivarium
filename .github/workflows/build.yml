@@ -24,7 +24,7 @@ jobs:
           cat << 'EOF' > build.gradle
           buildscript {
               repositories { google(); mavenCentral() }
-              dependencies { classpath 'com.android.tools.build:gradle:8.2.0' }
+              dependencies { classpath 'com.android.tools.build:gradle:8.1.4' }
           }
           allprojects {
               repositories { google(); mavenCentral() }
@@ -41,11 +41,11 @@ jobs:
           }
           android {
               namespace 'com.vivarium.tv'
-              compileSdk 34
+              compileSdk 33
               defaultConfig {
                   applicationId "com.vivarium.tv"
                   minSdk 23
-                  targetSdk 34
+                  targetSdk 33
                   versionCode 1
                   versionName "1.0"
               }
@@ -333,23 +333,26 @@ jobs:
 
       - name: Install Java 17 and Android SDK
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y openjdk-17-jdk unzip wget
+          set -e
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           export ANDROID_HOME=/opt/android-sdk
+          sudo apt-get update -y
+          sudo apt-get install -y openjdk-17-jdk unzip wget
           sudo mkdir -p $ANDROID_HOME/cmdline-tools
           wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -O /tmp/cmdtools.zip
           unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools_extracted
           sudo mv /tmp/cmdtools_extracted/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
-          yes | sudo $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | sudo $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME --licenses
+          yes | sudo $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME "platform-tools" "platforms;android-33" "build-tools;33.0.2"
 
-      - name: Install Gradle 8.5 and Build APK
+      - name: Install Gradle 8.4 and Build APK
         run: |
+          set -e
           export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
           export ANDROID_HOME=/opt/android-sdk
-          wget -q https://services.gradle.org/distributions/gradle-8.5-bin.zip -O /tmp/gradle.zip
+          wget -q https://services.gradle.org/distributions/gradle-8.4-bin.zip -O /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d /opt/gradle
-          /opt/gradle/gradle-8.5/bin/gradle assembleDebug --no-daemon
+          /opt/gradle/gradle-8.4/bin/gradle assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
